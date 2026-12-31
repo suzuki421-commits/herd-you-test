@@ -460,7 +460,7 @@ function listen(){startWhistle();
  want=true;dbg('listen voice='+voice+' rec='+!!rec+' SR='+!!SR);if(!voice||rec)return;
  rec=new SR();rec.lang='ja-JP';rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=6;
  rec.onaudiostart=()=>dbg('audio start');rec.onnomatch=()=>dbg('nomatch');rec.onstart=()=>{dbg('rec start');lIdx=-1;startedAt=performance.now();if(mode==='learn')lstat('🎤 聞いてるよ');if(!ht.textContent)showHear('聞いてるよ',false)};
- rec.onspeechstart=rec.onsoundstart=()=>{hear.classList.add('live');if(mode==='learn'){clearTimeout(lQuiet);lstat('🎤 聞こえてる…')}};rec.onspeechend=rec.onsoundend=()=>hear.classList.remove('live');
+ rec.onspeechstart=rec.onsoundstart=()=>{sndOn=true;hear.classList.add('live');if(mode==='learn'){clearTimeout(lQuiet);lstat('🎤 聞こえてる…')}};rec.onspeechend=rec.onsoundend=()=>{sndOn=false;hear.classList.remove('live')};
  rec.onresult=e=>{fails=0;dbg('result '+(e.results[e.results.length-1][0].transcript||'').slice(0,20)+(e.results[e.results.length-1].isFinal?' (final)':''));hear.classList.add('live');const r=e.results[e.results.length-1];let t=r[0].transcript.trim();if(!t)return;
   clearTimeout(deb);
   if(mode==='learn'){clearTimeout(lQuiet);lstat(`🎤「${t}」`);learnHear(e.results.length-1,r);return}
@@ -468,7 +468,7 @@ function listen(){startWhistle();
   const run=()=>{const ok=command(t);if(ok&&S)S.voiced=1;showHear(t,ok);if(!ok&&r.isFinal&&S&&mode==='play')S.dogs.forEach(g=>{g.say='？';g.sayT=1.1})};
   const pl=parse(t);showHear(t,pl.length>0);if(r.isFinal||pl.some(([,p])=>p.seq.length))run();else deb=setTimeout(run,260)};
  rec.onerror=e=>{dbg('error '+e.error);if(['not-allowed','service-not-allowed','audio-capture','language-not-supported'].includes(e.error)){voice=false;want=false;ui();const back=mode==='learn';if(back)learnEnd();micHelp(e.error)}};
- rec.onend=()=>{dbg('rec end');rec=null;hear.classList.remove('live');if(!want)return;if(performance.now()-startedAt<400)fails++;if(fails>8){voice=false;ui();if(mode==='learn')learnEnd();return}setTimeout(()=>want&&listen(),120+fails*200)};
+ rec.onend=()=>{dbg('rec end');sndOn=false;rec=null;hear.classList.remove('live');if(!want)return;if(performance.now()-startedAt<400)fails++;if(fails>8){voice=false;ui();if(mode==='learn')learnEnd();return}setTimeout(()=>want&&listen(),120+fails*200)};
  try{rec.start()}catch(x){dbg('start failed '+x.message);rec=null}
 }
 function hush(){micTip(0);want=false;clearTimeout(deb);if(rec){const r=rec;rec=null;r.onend=r.onresult=null;try{r.abort()}catch{}}hear.classList.remove('live')}
@@ -516,9 +516,10 @@ function joyTick(){if(mode!=='play'||S.done)return;const g=S.dogs[0];
 
 /* ===== 口笛：ピーッと鳴らすとクロが戻る（吹けない人は「ピー」と言う／「よぶ」ボタン） ===== */
 let WH=null,whT=0,whAt=-9;
-function startWhistle(){if(WH||!voice||!navigator.mediaDevices?.getUserMedia)return;WH={};au();
+const ANDROID=/Android/i.test(navigator.userAgent);
+function startWhistle(){if(WH||!voice||!navigator.mediaDevices?.getUserMedia)return;if(ANDROID){WH={off:1};dbg('android: mic left to speech');return}WH={};au();
  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false}}).then(st=>{if(!AC)return;const an=AC.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=.3;AC.createMediaStreamSource(st).connect(an);WH={an,buf:new Float32Array(an.frequencyBinCount)};dbg('mic stream ok')}).catch(x=>{WH={off:1};dbg('mic stream failed '+x.name)})}
-let lvlS=0;function lvlTick(dt){if(mode!=='learn')return;const e=$('#learn .lvl i');if(!e)return;let v=0;if(WH?.an){const{an,buf}=WH;an.getFloatFrequencyData(buf);const hz=AC.sampleRate/an.fftSize;let sum=0,n=0;for(let i=Math.round(100/hz);i<Math.round(4000/hz);i++){sum+=buf[i];n++}v=clamp((sum/n+95)/45,0,1)}lvlS+=(v-lvlS)*Math.min(1,dt*(v>lvlS?18:5));e.style.width=(lvlS*100).toFixed(0)+'%'}
+let lvlS=0,sndOn=false;function lvlTick(dt){if(mode!=='learn')return;const e=$('#learn .lvl i');if(!e)return;let v=0;if(!WH?.an){v=sndOn?.35+.45*Math.abs(Math.sin(performance.now()/90)):0}else{const{an,buf}=WH;an.getFloatFrequencyData(buf);const hz=AC.sampleRate/an.fftSize;let sum=0,n=0;for(let i=Math.round(100/hz);i<Math.round(4000/hz);i++){sum+=buf[i];n++}v=clamp((sum/n+95)/45,0,1)}lvlS+=(v-lvlS)*Math.min(1,dt*(v>lvlS?18:5));e.style.width=(lvlS*100).toFixed(0)+'%'}
 function whistleTick(dt){if(!WH?.an||!voice||mode!=='play'||S.done)return;const{an,buf}=WH;an.getFloatFrequencyData(buf);const hz=AC.sampleRate/an.fftSize;
  let pk=-200,pi=0,sum=0,n=0;for(let i=Math.round(300/hz);i<Math.round(6000/hz);i++){const v=buf[i];sum+=v;n++;if(i>800/hz&&i<4200/hz&&v>pk){pk=v;pi=i}}
  // 口笛＝ひとつの高さだけが強く、ほかは静か
