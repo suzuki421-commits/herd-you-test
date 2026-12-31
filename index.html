@@ -629,7 +629,7 @@ const rkGet=st=>fetch(`${RANK_URL}?stage=${st}&player=${pid}`).then(r=>r.json())
 const rkPost=(st,t,stars)=>fetch(RANK_URL,{method:'POST',body:JSON.stringify({stage:st,time:t,stars,v:S&&S.voiceOnly?1:0,name:store.get('name',''),player:pid})}).then(r=>r.json());
 function nameForm(el,done){el.hidden=false;el.innerHTML='<p class="rk-msg">ランキングに出す名前（10文字まで）</p><div class="rk-name"><input maxlength="10" placeholder="なまえ" autocomplete="nickname"><button>のせる</button></div>';
  const i=el.querySelector('input');i.value=store.get('name','');el.querySelector('button').onclick=()=>{const v=i.value.trim();if(!v){i.focus();return}store.set('name',v);done()}}
-const TEST=/github\.io$/.test(location.hostname);const DBG=[];function dbg(m){if(!TEST)return;DBG.push(new Date().toTimeString().slice(3,8)+' '+m);if(DBG.length>5)DBG.shift();let e=document.getElementById('dbg');if(!e){e=document.createElement('div');e.id='dbg';document.body.append(e)}e.textContent=DBG.join('\n')}if(TEST)addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.id='testTag';b.textContent='試し版 v15';document.body.append(b)});
+const TEST=/github\.io$/.test(location.hostname);const DBG=[];function dbg(m){if(!TEST)return;DBG.push(new Date().toTimeString().slice(3,8)+' '+m);if(DBG.length>5)DBG.shift();let e=document.getElementById('dbg');if(!e){e=document.createElement('div');e.id='dbg';document.body.append(e)}e.textContent=DBG.join('\n')}if(TEST)addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.id='testTag';b.textContent='試し版 v16';document.body.append(b)});
 function rkAfterClear(st,t,stars){const el=$('#rk');if(!RANK_URL)return;el.hidden=false;if(TEST){el.innerHTML='<p class="rk-msg">試し版なので、ランキングには送りません</p>';return}
  const send=()=>{el.innerHTML='<p class="rk-msg">ランキングに送っています…</p>';rkPost(st,t,stars).then(v=>{el.innerHTML=(v.rank?`<p class="rk-msg">${st===PARA?'パラダイス':'ステージ'+st}で <b>${v.rank}位</b>！</p>`:'')+rkWhat(st)+rkList(v,st===PARA?'てん':'秒')}).catch(()=>{el.innerHTML='<p class="rk-msg">送れませんでした（電波を確認してね）</p>'})};
  store.get('name','')?send():nameForm(el,send)}
@@ -1043,12 +1043,12 @@ function draw3d(){
  if(V===0){cam.position.set(tx,G.th+G.dist*Math.sin(el),ty+G.dist*Math.cos(el));cam.lookAt(tx,G.th,ty-G.dist*.16);G.jd=[0,-1]}
  else{const sp=hyp(g0.vx,g0.vy);let d=G.dv||[0,-1];
   if(V===1){if(sp>40){d=[d[0]+(g0.vx/sp-d[0])*.035,d[1]+(g0.vy/sp-d[1])*.035];const m=hyp(d[0],d[1])||1;d=[d[0]/m,d[1]/m]}}else d=[0,1];
-  G.dv=V===1?d:G.dv;G.jd=d;const back=V===1?118:150,up=V===1?62:92,gh=hgt(g0.x,g0.y);
+  G.dv=V===1?d:G.dv;G.jd=d;const back=V===1?250:430,up=V===1?220:520,gh=hgt(g0.x,g0.y); // 引きのアングル（近すぎてクロが大きすぎた）
   const px=g0.x-d[0]*back,pz=g0.y-d[1]*back;let cy=Math.max(gh,hgt(px,pz))+up+(V===1?S.rush*10:0);
   // 犬との間の丘が犬を隠すなら、そのぶんカメラを上げる
   for(let k=1;k<10;k++){const f=k/10,qx=px+(g0.x-px)*f,qz=pz+(g0.y-pz)*f,need=(hgt(qx,qz)+5-(gh+10)*f)/(1-f);if(need>cy)cy=need}
   G.cy2=(G.cy2??cy)+(cy-(G.cy2??cy))*(cy>G.cy2?.3:.06);cam.position.set(px,Math.max(G.cy2,cy-20),pz);
-  cam.lookAt(g0.x+d[0]*(V===1?150:0),gh+(V===1?12:16),g0.y+d[1]*(V===1?150:0));cam.fov=V===1?64:52;cam.updateProjectionMatrix()}
+  cam.lookAt(g0.x+d[0]*(V===1?170:40),gh+(V===1?10:14),g0.y+d[1]*(V===1?170:40));cam.fov=V===1?58:50;cam.updateProjectionMatrix()}
  // 日暮れ
  const k=S.d.time&&mode!=='title'&&!S.d.para?clamp(1-S.left/S.d.time,0,1):0,a=clamp((k-.35)/.4,0,1),b=clamp((k-.75)/.25,0,1),C1=G.c1;
  const sky=scene.fog.color.set(0xbfe3f2).lerp(C1.set(0xf6b98a),a).lerp(C1.set(0x3b3566),b);let dim=1;
