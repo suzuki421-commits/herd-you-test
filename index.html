@@ -130,11 +130,11 @@ const store={get(k,d){try{return JSON.parse(localStorage.getItem('herdyou-'+k))?
 const STAGES=[
  {n:5,time:0,H:1300,door:320,at:[320,900],spread:50},
  {n:5,time:100,H:1400,door:320,at:[320,1100],logs:[[750,320,170]],spread:45},
- {n:7,time:100,H:1800,door:300,at:[320,1500],logs:[[1200,300,170],[650,330,150]],spread:65,rocks:3,ponds:[[470,950,80,50]],hue:'#fff2c000'},
- {n:9,time:110,H:2200,door:220,at:[380,1900],logs:[[1550,380,170],[560,260,150]],spread:80,black:1,rocks:5,rabbit:1,ponds:[[330,1200,110,66],[470,820,90,56]],hue:'#fff2c000'},
- {escape:1,n:12,time:125,H:2500,door:450,at:[260,2200],logs:[[2000,260,160],[700,420,160]],spread:95,black:1,rocks:6,rabbit:1,fences:[[1800,200,170],[1150,440,170]],ponds:[[540,1480,70,46]],hue:'#ffb54a1c'},
- {escape:1,n:14,time:145,H:2800,door:190,at:[320,2500],logs:[[2250,320,160],[1250,300,150]],spread:100,black:1,rocks:7,rabbit:1,rivers:[[1950,430,140],[1000,210,140]],fences:[[1480,330,170]],ponds:[[520,700,70,46]],hue:'#ff9a4a1c'},
- {escape:1,n:16,time:170,H:3100,door:320,at:[320,2800],logs:[[2550,320,170],[1450,350,150],[620,330,150]],spread:130,black:2,wolf:1,rocks:8,rabbit:1,rivers:[[2300,250,140]],fences:[[1700,400,170]],ponds:[[190,1250,90,58],[480,950,70,46]],hue:'#4a5aa826'},
+ {n:7,time:100,H:1800,door:300,at:[320,1500],logs:[[1200,300,170],[650,330,150]],spread:65,rocks:3,ponds:[[470,950,80,50]]},
+ {n:9,time:110,H:2200,door:220,at:[380,1900],logs:[[1550,380,170],[560,260,150]],spread:80,black:1,rocks:5,rabbit:1,ponds:[[330,1200,110,66],[470,820,90,56]]},
+ {escape:1,n:12,time:125,H:2500,door:450,at:[260,2200],logs:[[2000,260,160],[700,420,160]],spread:95,black:1,rocks:6,rabbit:1,fences:[[1800,200,170],[1150,440,170]],ponds:[[540,1480,70,46]]},
+ {escape:1,n:14,time:145,H:2800,door:190,at:[320,2500],logs:[[2250,320,160],[1250,300,150]],spread:100,black:1,rocks:7,rabbit:1,rivers:[[1950,430,140],[1000,210,140]],fences:[[1480,330,170]],ponds:[[520,700,70,46]]},
+ {escape:1,n:16,time:170,H:3100,door:320,at:[320,2800],logs:[[2550,320,170],[1450,350,150],[620,330,150]],spread:130,black:2,wolf:1,rocks:8,rabbit:1,rivers:[[2300,250,140]],fences:[[1700,400,170]],ponds:[[190,1250,90,58],[480,950,70,46]]},
  {n:288,time:30,H:1500,door:320,at:[320,900],spread:300,para:1,gold:18,pink:36}, // ひつじパラダイス
  {n:6,time:0,W:400,H:660,door:200,at:[200,430],spread:70}
 ];
@@ -629,7 +629,7 @@ const rkGet=st=>fetch(`${RANK_URL}?stage=${st}&player=${pid}`).then(r=>r.json())
 const rkPost=(st,t,stars)=>fetch(RANK_URL,{method:'POST',body:JSON.stringify({stage:st,time:t,stars,v:S&&S.voiceOnly?1:0,name:store.get('name',''),player:pid})}).then(r=>r.json());
 function nameForm(el,done){el.hidden=false;el.innerHTML='<p class="rk-msg">ランキングに出す名前（10文字まで）</p><div class="rk-name"><input maxlength="10" placeholder="なまえ" autocomplete="nickname"><button>のせる</button></div>';
  const i=el.querySelector('input');i.value=store.get('name','');el.querySelector('button').onclick=()=>{const v=i.value.trim();if(!v){i.focus();return}store.set('name',v);done()}}
-const TEST=/github\.io$/.test(location.hostname);const DBG=[];function dbg(m){if(!TEST)return;DBG.push(new Date().toTimeString().slice(3,8)+' '+m);if(DBG.length>5)DBG.shift();let e=document.getElementById('dbg');if(!e){e=document.createElement('div');e.id='dbg';document.body.append(e)}e.textContent=DBG.join('\n')}if(TEST)addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.id='testTag';b.textContent='試し版 v19';document.body.append(b)});
+const TEST=/github\.io$/.test(location.hostname);const DBG=[];function dbg(m){if(!TEST)return;DBG.push(new Date().toTimeString().slice(3,8)+' '+m);if(DBG.length>5)DBG.shift();let e=document.getElementById('dbg');if(!e){e=document.createElement('div');e.id='dbg';document.body.append(e)}e.textContent=DBG.join('\n')}if(TEST)addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.id='testTag';b.textContent='試し版 v20';document.body.append(b)});
 function rkAfterClear(st,t,stars){const el=$('#rk');if(!RANK_URL)return;el.hidden=false;if(TEST){el.innerHTML='<p class="rk-msg">試し版なので、ランキングには送りません</p>';return}
  const send=()=>{el.innerHTML='<p class="rk-msg">ランキングに送っています…</p>';rkPost(st,t,stars).then(v=>{el.innerHTML=(v.rank?`<p class="rk-msg">${st===PARA?'パラダイス':'ステージ'+st}で <b>${v.rank}位</b>！</p>`:'')+rkWhat(st)+rkList(v,st===PARA?'てん':'秒')}).catch(()=>{el.innerHTML='<p class="rk-msg">送れませんでした（電波を確認してね）</p>'})};
  store.get('name','')?send():nameForm(el,send)}
