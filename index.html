@@ -629,7 +629,7 @@ const rkGet=st=>fetch(`${RANK_URL}?stage=${st}&player=${pid}`).then(r=>r.json())
 const rkPost=(st,t,stars)=>fetch(RANK_URL,{method:'POST',body:JSON.stringify({stage:st,time:t,stars,v:S&&S.voiceOnly?1:0,name:store.get('name',''),player:pid})}).then(r=>r.json());
 function nameForm(el,done){el.hidden=false;el.innerHTML='<p class="rk-msg">ランキングに出す名前（10文字まで）</p><div class="rk-name"><input maxlength="10" placeholder="なまえ" autocomplete="nickname"><button>のせる</button></div>';
  const i=el.querySelector('input');i.value=store.get('name','');el.querySelector('button').onclick=()=>{const v=i.value.trim();if(!v){i.focus();return}store.set('name',v);done()}}
-const TEST=/github\.io$/.test(location.hostname);const DBG=[];function dbg(m){if(!TEST)return;DBG.push(new Date().toTimeString().slice(3,8)+' '+m);if(DBG.length>5)DBG.shift();let e=document.getElementById('dbg');if(!e){e=document.createElement('div');e.id='dbg';document.body.append(e)}e.textContent=DBG.join('\n')}if(TEST)addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.id='testTag';b.textContent='試し版 v18';document.body.append(b)});
+const TEST=/github\.io$/.test(location.hostname);const DBG=[];function dbg(m){if(!TEST)return;DBG.push(new Date().toTimeString().slice(3,8)+' '+m);if(DBG.length>5)DBG.shift();let e=document.getElementById('dbg');if(!e){e=document.createElement('div');e.id='dbg';document.body.append(e)}e.textContent=DBG.join('\n')}if(TEST)addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.id='testTag';b.textContent='試し版 v19';document.body.append(b)});
 function rkAfterClear(st,t,stars){const el=$('#rk');if(!RANK_URL)return;el.hidden=false;if(TEST){el.innerHTML='<p class="rk-msg">試し版なので、ランキングには送りません</p>';return}
  const send=()=>{el.innerHTML='<p class="rk-msg">ランキングに送っています…</p>';rkPost(st,t,stars).then(v=>{el.innerHTML=(v.rank?`<p class="rk-msg">${st===PARA?'パラダイス':'ステージ'+st}で <b>${v.rank}位</b>！</p>`:'')+rkWhat(st)+rkList(v,st===PARA?'てん':'秒')}).catch(()=>{el.innerHTML='<p class="rk-msg">送れませんでした（電波を確認してね）</p>'})};
  store.get('name','')?send():nameForm(el,send)}
@@ -1051,17 +1051,22 @@ function draw3d(){
   cam.lookAt(g0.x+d[0]*(V===1?170:40),gh+(V===1?10:14),g0.y+d[1]*(V===1?170:40));cam.fov=V===1?58:50;cam.updateProjectionMatrix()}
  // 日暮れ
  const k=S.d.time&&mode!=='title'&&!S.d.para?clamp(1-S.left/S.d.time,0,1):0,a=clamp((k-.35)/.4,0,1),b=clamp((k-.75)/.25,0,1),C1=G.c1;
- const sky=scene.fog.color.set(0xbfe3f2).lerp(C1.set(0xf6b98a),a).lerp(C1.set(0x3b3566),b);let dim=1;
+ const sky=scene.fog.color.set(0xbfe3f2).lerp(C1.set(0xf6b98a),a*.35).lerp(C1.set(0xf2a07a),b*.6);let dim=1;
  if(S.d.hue&&mode!=='title'){const al=parseInt(S.d.hue.slice(7,9),16)/255;sky.lerp(C1.set(S.d.hue.slice(0,7)),Math.min(1,al*1.6));dim=1-al*1.9;G.hemi.color.set(0xeef7ff).lerp(C1.set(S.d.hue.slice(0,7)),al*1.5)}else G.hemi.color.set(0xeef7ff)
  {const e=mode==='title'?.9:1.05-k*.95;G.sun.position.set(-Math.cos(e),Math.sin(e),-.2)} // 西（画面の左）から、だんだん低く
  G.shOff=mode==='play'?3+k*22:0;
- G.sun.color.set(0xfff1d6).lerp(C1.set(0xffa060),clamp((k-.25)/.4,0,1)).lerp(C1.set(0x9a8ce0),b);G.sun.intensity=(2.3-b*1.1)*dim;G.hemi.intensity=(1.7-a*.4-b*.5)*dim;
+ G.sun.color.set(0xfff1d6).lerp(C1.set(0xffa060),clamp((k-.25)/.4,0,1)).lerp(C1.set(0xff7048),b);G.sun.intensity=(2.3-b*.45)*dim;G.hemi.intensity=(1.7-a*.2-b*.25)*dim;
  G.doorM.color.set(0x2b1711).lerp(C1.set(0xffc860),S.no===LAST?.75:clamp((k-.4)*1.5,0,.75));
  r.render(scene,cam);
  // 画面の上に重ねる文字・吹き出し
  const x=ctx;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cv.width,cv.height);x.setTransform(dpr,0,0,dpr,0,0);
  // 西日：画面の左（西）から夕焼け色がさしてくる
- if(mode==='play'&&a>0){const gw=x.createLinearGradient(0,0,cw,0);gw.addColorStop(0,`rgba(255,128,48,${.42*a})`);gw.addColorStop(.55,`rgba(255,150,70,${.16*a})`);gw.addColorStop(1,`rgba(255,170,90,${.06*a})`);x.fillStyle=gw;x.fillRect(0,0,cw,ch);if(b>0){x.fillStyle=`rgba(40,30,90,${.32*b})`;x.fillRect(0,0,cw,ch)}}
+ if(mode==='play'&&a>0){
+  // 西（牧場の -x）が画面のどちらかを、カメラの向きから求める。西側の半分だけ赤みがさす
+  const c0=S.cam,P0=G.p0??=new THREE.Vector3(),P1=G.p1??=new THREE.Vector3();P0.set(c0.x,hgt(c0.x,c0.y),c0.y).project(cam);P1.set(c0.x-300,hgt(c0.x-300,c0.y),c0.y).project(cam);
+  let wx=(P1.x-P0.x)*cw,wy=-(P1.y-P0.y)*ch;const wl=Math.hypot(wx,wy)||1;wx/=wl;wy/=wl;if(P1.z>1||P0.z>1){wx=-1;wy=0}
+  const R=Math.abs(wx)*cw/2+Math.abs(wy)*ch/2,gw=x.createLinearGradient(cw/2+wx*R,ch/2+wy*R,cw/2,ch/2);
+  gw.addColorStop(0,`rgba(255,110,40,${.48*a})`);gw.addColorStop(.6,`rgba(255,140,60,${.14*a})`);gw.addColorStop(1,'rgba(255,150,70,0)');x.fillStyle=gw;x.fillRect(0,0,cw,ch);if(b>0){x.fillStyle=`rgba(255,120,80,${.10*b})`;x.fillRect(0,0,cw,ch)}}
  const P=G.v3,pr=(wx,h,wy)=>{P.set(wx,h+hgt(wx,wy),wy).project(cam);return{x:(P.x+1)/2*cw,y:(1-P.y)/2*ch,back:P.z>1}},kk=(wx,h,wy)=>Math.abs(pr(wx,h,wy).y-pr(wx,h+10,wy).y)/10;
  if(mode==='play'){const F=S.F;
   if(false&&S.rush>.25&&F){const sp=hyp(...S.fv)||1,vp=pr(F.x+S.fv[0]/sp*900,0,F.y+S.fv[1]/sp*900),R0=Math.max(cw,ch)*.42;x.strokeStyle='#fffbe8';x.lineCap='round';
