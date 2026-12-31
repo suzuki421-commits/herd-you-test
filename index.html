@@ -267,9 +267,11 @@ function stepDog(g,F,dt){
  }
  else if(F&&c.k==='gather'){
   if(c.t!=null){c.t-=dt;if(c.t<=0){g.cmd={k:'stay'};dogUI()}}
-  let s=null,m=-1;const pool=F.stray.length?F.stray:F.L;for(const o of pool){const d=hyp(o.x-F.x,o.y-F.y)*(F.stray.length?-1:1)+(o===g.tg?25:0);if(m===-1||d>m){m=d;s=o}}
+  // 家の近く（群れより家に近い）にいる羊は、はぐれ扱いしない＝群れのほうへ連れ戻さない
+  const hd=o=>hyp(o.x-S.d.door,o.y-DY),fh=hd(F),ST=F.stray.filter(o=>!(hd(o)<420&&hd(o)<fh-60));
+  let s=null,m=-1;const pool=ST.length?ST:F.L;for(const o of pool){const d=hyp(o.x-F.x,o.y-F.y)*(ST.length?-1:1)+(o===g.tg?25:0);if(m===-1||d>m){m=d;s=o}}
   g.tg=s;
-  if(F.stray.length||hyp(s.x-F.x,s.y-F.y)>F.L.length*4+24){const P=via(s,F),b=Math.atan2(s.y-P.y,s.x-P.x);const a=Math.atan2(g.y-s.y,g.x-s.x);
+  if(ST.length||hyp(s.x-F.x,s.y-F.y)>F.L.length*4+24){const P=via(s,F),b=Math.atan2(s.y-P.y,s.x-P.x);const a=Math.atan2(g.y-s.y,g.x-s.x);
    if(Math.abs(angd(a,b))>.6){const k=a+Math.sign(angd(a,b))*.7;tx=s.x+Math.cos(k)*122;ty=s.y+Math.sin(k)*122}else{tx=s.x+Math.cos(b)*46;ty=s.y+Math.sin(b)*46}}
   else{const k=Math.atan2(g.y-F.y,g.x-F.x)+.6;tx=F.x+Math.cos(k)*(F.r+108);ty=F.y+Math.sin(k)*(F.r+108)}
  }
@@ -629,7 +631,7 @@ const rkGet=st=>fetch(`${RANK_URL}?stage=${st}&player=${pid}`).then(r=>r.json())
 const rkPost=(st,t,stars)=>fetch(RANK_URL,{method:'POST',body:JSON.stringify({stage:st,time:t,stars,v:S&&S.voiceOnly?1:0,name:store.get('name',''),player:pid})}).then(r=>r.json());
 function nameForm(el,done){el.hidden=false;el.innerHTML='<p class="rk-msg">ランキングに出す名前（10文字まで）</p><div class="rk-name"><input maxlength="10" placeholder="なまえ" autocomplete="nickname"><button>のせる</button></div>';
  const i=el.querySelector('input');i.value=store.get('name','');el.querySelector('button').onclick=()=>{const v=i.value.trim();if(!v){i.focus();return}store.set('name',v);done()}}
-const TEST=/github\.io$/.test(location.hostname);const DBG=[];function dbg(m){if(!TEST)return;DBG.push(new Date().toTimeString().slice(3,8)+' '+m);if(DBG.length>5)DBG.shift();let e=document.getElementById('dbg');if(!e){e=document.createElement('div');e.id='dbg';document.body.append(e)}e.textContent=DBG.join('\n')}if(TEST)addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.id='testTag';b.textContent='試し版 v20';document.body.append(b)});
+const TEST=/github\.io$/.test(location.hostname);const DBG=[];function dbg(m){if(!TEST)return;DBG.push(new Date().toTimeString().slice(3,8)+' '+m);if(DBG.length>5)DBG.shift();let e=document.getElementById('dbg');if(!e){e=document.createElement('div');e.id='dbg';document.body.append(e)}e.textContent=DBG.join('\n')}if(TEST)addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.id='testTag';b.textContent='試し版 v21';document.body.append(b)});
 function rkAfterClear(st,t,stars){const el=$('#rk');if(!RANK_URL)return;el.hidden=false;if(TEST){el.innerHTML='<p class="rk-msg">試し版なので、ランキングには送りません</p>';return}
  const send=()=>{el.innerHTML='<p class="rk-msg">ランキングに送っています…</p>';rkPost(st,t,stars).then(v=>{el.innerHTML=(v.rank?`<p class="rk-msg">${st===PARA?'パラダイス':'ステージ'+st}で <b>${v.rank}位</b>！</p>`:'')+rkWhat(st)+rkList(v,st===PARA?'てん':'秒')}).catch(()=>{el.innerHTML='<p class="rk-msg">送れませんでした（電波を確認してね）</p>'})};
  store.get('name','')?send():nameForm(el,send)}
