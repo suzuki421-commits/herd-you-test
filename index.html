@@ -243,6 +243,9 @@ function stepSheep(dt){
 
 /* ===== 犬 ===== */
 const DIRV={r:[1,0],l:[-1,0],u:[0,-1],d:[0,1]};
+// 右・左・前・後ろは、いま画面に見えている向きで決める（クロを追うビューではカメラが回る）
+function camDir(k){const f=(G&&G.jd)||[0,-1],r=[-f[1],f[0]];return k==='r'?r:k==='l'?[-r[0],-r[1]]:k==='u'?[f[0],f[1]]:[-f[0],-f[1]]}
+function toCam(L){for(const[,p]of L)for(const it of p.seq){if((it.k==='side'||it.k==='nudge')&&it.d)it.v=camDir(it.d);else if(it.k==='drive'&&it.v&&!it.home){const k=Object.keys(DIRV).find(k=>DIRV[k]===it.v);if(k){it.dk=k;it.v=camDir(k)}}}return L}
 const wet=g=>(S.d.rivers||[]).some(r=>Math.abs(g.y-r[0])<14&&Math.abs(g.x-r[1])>r[2]/2);
 function stepDog(g,F,dt){
  g.boost=Math.max(0,g.boost-dt);g.slow=Math.max(0,g.slow-dt);g.sayT-=dt;g.bark=Math.max(0,g.bark-dt);g.spin=Math.max(0,g.spin-dt);g.cmdT=(g.cmdT||0)+dt;
@@ -254,7 +257,7 @@ function stepDog(g,F,dt){
  if(c.k==='chase'&&S.rab){tx=S.rab.x;ty=S.rab.y;sp=380}
  else if(c.k==='joy'){const v=g.jv||[0,0],m=Math.min(1,hyp(v[0],v[1]));tx=g.x+v[0]/(m||1)*200;ty=g.y+v[1]/(m||1)*200;sp=300*(.15+.85*m*m)}
  else if(c.k==='come'){const h=S.shep,ca=Math.cos(h.a),sa=Math.sin(h.a);tx=h.x+ca*14+sa*28;ty=h.y+sa*14-ca*28;if(hyp(tx-g.x,ty-g.y)<8)g.cmd={k:'stay'}} // 羊飼いの左前（杖は右手）
- else if(F&&c.k==='side'){const v=DIRV[c.d];const tw=0;if(orbit(F.x,F.y,F.r,Math.atan2(v[1],v[0])+tw,F.r+120)&&hyp(tx-g.x,ty-g.y)<40&&g.q){g.cmd=g.q;g.q=null;arm(g,F)}}
+ else if(F&&c.k==='side'){const v=c.v||DIRV[c.d];const tw=0;if(orbit(F.x,F.y,F.r,Math.atan2(v[1],v[0])+tw,F.r+120)&&hyp(tx-g.x,ty-g.y)<40&&g.q){g.cmd=g.q;g.q=null;arm(g,F)}}
  else if(F&&c.k==='drive'){
   if(c.t!=null){c.t-=dt;if(c.t<=0){g.cmd={k:'stay'};g.say='…';g.sayT=.8;dogUI()}} // 「おって」は少しのあいだだけ。あとは自分で動かす
   if(c.nudge){c.nudge-=dt;if(c.nudge<=0){g.cmd={k:'stay'};dogUI()}}
@@ -406,7 +409,7 @@ function parse0(text){
  return out;
 }
 const LABEL={r:'右へ',l:'左へ',u:'前へ',d:'後ろへ'},LBIT={r:'ちょい右',l:'ちょい左',u:'ちょい前',d:'ちょい後ろ'};
-function label(c){return c.k==='drive'&&c.home?'おう！':c.k==='nudge'?LBIT[c.d]:c.k==='side'?LABEL[c.d]:c.k==='drive'?(c.home?'小屋へ追う':c.nudge?'ちょい'+({'1,0':'右','-1,0':'左','0,-1':'前','0,1':'後ろ'}[c.v]||''):c.bent?'追う':c.v===DIRV.r?'右へ追う':c.v===DIRV.l?'左へ追う':c.v===DIRV.u?'前へ追う':c.v===DIRV.d?'後ろへ追う':'追う'):{stay:'待て',gather:'集める',come:'もどる',joy:'',chase:'うさぎ！'}[c.k]}
+function label(c){return c.k==='drive'&&c.home?'おう！':c.k==='nudge'?LBIT[c.d]:c.k==='side'?LABEL[c.d]:c.k==='drive'?(c.home?'小屋へ追う':c.nudge?'ちょい'+({'1,0':'右','-1,0':'左','0,-1':'前','0,1':'後ろ'}[c.v]||''):c.bent?'追う':c.dk?{r:'右へ追う',l:'左へ追う',u:'前へ追う',d:'後ろへ追う'}[c.dk]:c.v===DIRV.r?'右へ追う':c.v===DIRV.l?'左へ追う':c.v===DIRV.u?'前へ追う':c.v===DIRV.d?'後ろへ追う':'追う'):{stay:'待て',gather:'集める',come:'もどる',joy:'',chase:'うさぎ！'}[c.k]}
 let lastSig='',lastAt=-9;
 const CNUM=[[/1|１|一|いっ|いち/,1],[/2|２|二|に/,2],[/3|３|三|さん/,3]];
 function counting(text){if(S.callUsed)return false;let hit=false;
@@ -419,12 +422,12 @@ function command(text,fresh){
  if(mode!=='play'||S.done)return false;
  if(counting(fixup(text)))return true;
  const L=parse(text);if(!L.length)return false;
- const sig=JSON.stringify(L);if(!fresh&&sig===lastSig&&performance.now()-lastAt<1600){lastAt=performance.now();const g0=S.dogs[0];if(g0.cmd.k==='drive'&&g0.cmd.t!=null)g0.cmd.t=Math.max(g0.cmd.t,3.5);return true}
+ const sig=JSON.stringify(L);toCam(L);if(!fresh&&sig===lastSig&&performance.now()-lastAt<1600){lastAt=performance.now();const g0=S.dogs[0];if(g0.cmd.k==='drive'&&g0.cmd.t!=null)g0.cmd.t=Math.max(g0.cmd.t,3.5);return true}
  const again=!fresh&&performance.now()-lastAt<1600;lastSig=sig;lastAt=performance.now();
  const F=mainFlock();let barked=0;
  for(const[who,p]of L)for(const i of[0]){const g=S.dogs[0];g.focus=4;
   
-  if(p.seq[0]?.k==='nudge'){const v=DIRV[p.seq[0].d],c=g.cmd;
+  if(p.seq[0]?.k==='nudge'){const v=p.seq[0].v||DIRV[p.seq[0].d],c=g.cmd;
    if(c.k==='drive'&&!c.home&&c.v&&Math.abs(c.v[0]*v[0]+c.v[1]*v[1])<.95){const a=Math.atan2(c.v[1],c.v[0]),b=Math.atan2(v[1],v[0]),k=a+Math.sign(angd(a,b))*.38;g.cmd={k:'drive',v:[Math.cos(k),Math.sin(k)],bent:1}}
    else g.cmd={k:'drive',v,nudge:1.1};g.q=null;g.say=label(p.seq[0]);g.cmdT=0}
   else if(p.seq.length){g.cmd={...p.seq[0]};if(g.cmd.k==='drive'&&!g.cmd.nudge)g.cmd.t=g.cmd.long?6:2.5;if(g.cmd.k==='gather')g.cmd.t=4;g.q=p.seq[1]?{...p.seq[1]}:null;arm(g,F);g.say=p.seq[0].long?'まかせて！':label(p.seq[0]);g.cmdT=0;
@@ -599,7 +602,7 @@ const ptsTable=()=>`<div class="ptab">${[['white','白','1点',''],['pink','ピ�
 const HOWTO=()=>`<div class="howto"><div class="lead">あなたは羊飼い。犬のクロに声をかけて、羊を小屋（HOME）に入れよう。</div>
 <div class="ways"><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V5a1.6 1.6 0 0 1 3.2 0v5.5M12.2 10V8.6a1.6 1.6 0 0 1 3.2 0V11M15.4 10.4a1.6 1.6 0 0 1 3.2 0v3.8c0 4-2.6 6.8-6.3 6.8-2.4 0-3.8-1-5.2-3l-2.6-4a1.6 1.6 0 0 1 2.6-1.8L9 14"/></svg><b>さわって操作</b><span>画面をさわるとクロが走る。右下のボタンで指示</span></div><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg><b>声で操作</b><span>マイクをオンにして「ほえて」「あつめて」「まて」${ANDROID?'':'。口笛でよぶ'}</span></div></div><div class="lead" style="text-align:center;font-size:13px">どちらでも、まぜても遊べる！</div>
 <h3>クロの動かし方</h3><ul><li>画面を指でさわると、クロがそこへ走る。指をすべらせると、ついてくる</li><li><b>ほえて</b>：近くの羊をびっくりさせて走らせる</li><li><b>あつめて</b>：ちらばった羊をまとめる</li><li><b>まて</b>：クロがその場で止まる</li><li><b>クロをよぶ</b>：笛でクロを呼びもどす</li><li>マイクをオンにすると声でも言える${ANDROID?'':'。口笛でもクロをよべる'}</li></ul>
-<h3>声で言う言葉</h3><div class="lead" style="font-weight:600;font-size:13px">マイクをオンにして、ふつうに話しかけるだけ。頭に「クロ、」を付けてもOK</div><table class="vw"><tr><th>おって</th><td>群れの後ろに回って押す（何回か言うと押し続ける）</td></tr><tr><th>いけ！／はしれ！</th><td>しばらく小屋へ押し続ける（「まて」で止まる）</td></tr><tr><th>こやにおって</th><td>小屋のほうへ押していく</td></tr><tr><th>みぎ／ひだり</th><td>その方向へ走る（「ちょっとみぎ」で少しだけ）</td></tr><tr><th>まえ／うしろ</th><td>小屋のほう／手前へ走る</td></tr><tr><th>まて</th><td>その場で止まる</td></tr><tr><th>あつめて</th><td>ちらばった羊をまとめる</td></tr><tr><th>ほえて</th><td>吠えて羊を走らせる</td></tr><tr><th>おいで${ANDROID?'':'（口笛でも）'}</th><td>羊飼いのところへ戻る</td></tr><tr><th>よし</th><td>ほめる</td></tr><tr><th>いそげ／ゆっくり</th><td>走る速さを変える</td></tr></table><div class="vnote">これは定番の言葉。<b>ほかにも反応する言い方がたくさん</b>あるよ。クロが喜ぶ<b>ひみつの言葉</b>もかくれているので、いろいろ話しかけてさがしてみてね！<br>言葉は文の中に入っていればOK（「クロ、小屋のほうにおいこんで」など）。</div>
+<h3>声で言う言葉</h3><div class="lead" style="font-weight:600;font-size:13px">マイクをオンにして、ふつうに話しかけるだけ。頭に「クロ、」を付けてもOK</div><table class="vw"><tr><th>おって</th><td>群れの後ろに回って押す（何回か言うと押し続ける）</td></tr><tr><th>いけ！／はしれ！</th><td>しばらく小屋へ押し続ける（「まて」で止まる）</td></tr><tr><th>こやにおって</th><td>小屋のほうへ押していく</td></tr><tr><th>みぎ／ひだり</th><td>その方向へ走る（「ちょっとみぎ」で少しだけ）</td></tr><tr><th>まえ／うしろ</th><td>画面の奥／手前へ走る（右・左も画面で見たとおり）</td></tr><tr><th>まて</th><td>その場で止まる</td></tr><tr><th>あつめて</th><td>ちらばった羊をまとめる</td></tr><tr><th>ほえて</th><td>吠えて羊を走らせる</td></tr><tr><th>おいで${ANDROID?'':'（口笛でも）'}</th><td>羊飼いのところへ戻る</td></tr><tr><th>よし</th><td>ほめる</td></tr><tr><th>いそげ／ゆっくり</th><td>走る速さを変える</td></tr></table><div class="vnote">これは定番の言葉。<b>ほかにも反応する言い方がたくさん</b>あるよ。クロが喜ぶ<b>ひみつの言葉</b>もかくれているので、いろいろ話しかけてさがしてみてね！<br>言葉は文の中に入っていればOK（「クロ、小屋のほうにおいこんで」など）。</div>
 <h3>声をおぼえる</h3><ul><li>声で操作するまえにやっておくと、クロがあなたの声を聞きとりやすくなる</li><li>画面に出る言葉（「クロ」「右」「待て」「吠えて」など11こ）を、ひとつずつ声に出して読むだけ。聞きまちがえやすい言い方も、あなたの言い方として覚えておく</li><li>1回やればOK。声の操作がうまく伝わらないときは、もう一度やってみて</li></ul>
 <h3>ステージモード</h3><ul><li>ステージ1〜6。日ぐれまでに羊を全部小屋に入れたらクリアで、次のステージへ</li><li>進むほど岩・池・川・柵がふえる。うさぎにクロが気をとられたり、オオカミが出たり、小屋から羊がにげ出したりする</li><li>丸太はぴょんととびこえられる</li><li><b>ステージ4から</b>：時間がかかると、小屋に入った羊がときどき1匹にげ出す。にげた羊1匹につき、記録に＋5秒（合計の点は−10点）。早く全員入れるほど、にげられにくい</li></ul>
 <h3>ひつじパラダイス</h3><ul><li>羊がいっぱい！30秒で何点とれるか。日ぐれはなし</li></ul>${ptsTable()}
@@ -618,7 +621,7 @@ const rkGet=st=>fetch(`${RANK_URL}?stage=${st}&player=${pid}`).then(r=>r.json())
 const rkPost=(st,t,stars)=>fetch(RANK_URL,{method:'POST',body:JSON.stringify({stage:st,time:t,stars,v:S&&S.voiceOnly?1:0,name:store.get('name',''),player:pid})}).then(r=>r.json());
 function nameForm(el,done){el.hidden=false;el.innerHTML='<p class="rk-msg">ランキングに出す名前（10文字まで）</p><div class="rk-name"><input maxlength="10" placeholder="なまえ" autocomplete="nickname"><button>のせる</button></div>';
  const i=el.querySelector('input');i.value=store.get('name','');el.querySelector('button').onclick=()=>{const v=i.value.trim();if(!v){i.focus();return}store.set('name',v);done()}}
-const TEST=/github\.io$/.test(location.hostname);const DBG=[];function dbg(m){if(!TEST)return;DBG.push(new Date().toTimeString().slice(3,8)+' '+m);if(DBG.length>5)DBG.shift();let e=document.getElementById('dbg');if(!e){e=document.createElement('div');e.id='dbg';document.body.append(e)}e.textContent=DBG.join('\n')}if(TEST)addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.id='testTag';b.textContent='試し版 v5';document.body.append(b)});
+const TEST=/github\.io$/.test(location.hostname);const DBG=[];function dbg(m){if(!TEST)return;DBG.push(new Date().toTimeString().slice(3,8)+' '+m);if(DBG.length>5)DBG.shift();let e=document.getElementById('dbg');if(!e){e=document.createElement('div');e.id='dbg';document.body.append(e)}e.textContent=DBG.join('\n')}if(TEST)addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.id='testTag';b.textContent='試し版 v6';document.body.append(b)});
 function rkAfterClear(st,t,stars){const el=$('#rk');if(!RANK_URL)return;el.hidden=false;if(TEST){el.innerHTML='<p class="rk-msg">試し版なので、ランキングには送りません</p>';return}
  const send=()=>{el.innerHTML='<p class="rk-msg">ランキングに送っています…</p>';rkPost(st,t,stars).then(v=>{el.innerHTML=(v.rank?`<p class="rk-msg">${st===PARA?'パラダイス':'ステージ'+st}で <b>${v.rank}位</b>！</p>`:'')+rkWhat(st)+rkList(v,st===PARA?'てん':'秒')}).catch(()=>{el.innerHTML='<p class="rk-msg">送れませんでした（電波を確認してね）</p>'})};
  store.get('name','')?send():nameForm(el,send)}
