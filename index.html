@@ -349,7 +349,8 @@ function step(dt){
  const c=S.cam,lead=S.fv||[0,0];let cx=f.x+lead[0]*.55,cy=f.y+lead[1]*.75+20,z=1-S.rush*.2-clamp((f.r-60)/300,0,.12);
  if(mode==='play'&&S.d.para){const g=S.dogs[0];cx=(g.x+S.d.door)/2;cy=(g.y+110+DY-120)/2}
  else if(mode==='play'&&F){const g=S.dogs[0];let x0=g.x,x1=g.x,y0=g.y,y1=g.y;for(const o of[...F.L,...(g.cmd.k==='chase'&&S.rab?[S.rab]:[])]){x0=Math.min(x0,o.x);x1=Math.max(x1,o.x);y0=Math.min(y0,o.y);y1=Math.max(y1,o.y)}
-  cx=g.x*.68+(x0+x1)/2*.32+lead[0]*.25;cy=g.y*.68+(y0+y1)/2*.32+lead[1]*.3+10} // クロ寄り（群れは少しだけ見込む）
+  const ahead=g.y<y0+20?.12:.32; // クロが群れより奥にいるときは、群れに引っぱられすぎない
+  cx=g.x*(1-ahead)+(x0+x1)/2*ahead+lead[0]*.25+g.vx*.15;cy=g.y*(1-ahead)+(y0+y1)/2*ahead+lead[1]*.3+10+Math.min(0,g.vy)*.2} // クロ寄り＋奥へ走るときは先を見せる
  if(mode==='learn'){cx=S.dogs[0].x+40;cy=S.dogs[0].y+90;z=1.35}if(mode==='intro'){cx=(S.dogs[0].x+h.x)/2;cy=S.dogs[0].y+24;z=1.9}if(mode==='title'){cx=200;cy=330;z=1}
  const k=Math.min(1,dt*(mode==='play'&&!S.d.para?4.2:2.8));c.x+=(cx-c.x)*k;c.y+=(cy-c.y)*k;c.z+=(z-c.z)*Math.min(1,dt*1.6)}
  hoof(dt);dust.forEach(p=>{p.t+=dt;p.r+=dt*8});if(dust.length>240)dust.splice(0,dust.length-160);dust=dust.filter(p=>p.t<(p.w?.6:.75));
@@ -622,7 +623,7 @@ const rkGet=st=>fetch(`${RANK_URL}?stage=${st}&player=${pid}`).then(r=>r.json())
 const rkPost=(st,t,stars)=>fetch(RANK_URL,{method:'POST',body:JSON.stringify({stage:st,time:t,stars,v:S&&S.voiceOnly?1:0,name:store.get('name',''),player:pid})}).then(r=>r.json());
 function nameForm(el,done){el.hidden=false;el.innerHTML='<p class="rk-msg">ランキングに出す名前（10文字まで）</p><div class="rk-name"><input maxlength="10" placeholder="なまえ" autocomplete="nickname"><button>のせる</button></div>';
  const i=el.querySelector('input');i.value=store.get('name','');el.querySelector('button').onclick=()=>{const v=i.value.trim();if(!v){i.focus();return}store.set('name',v);done()}}
-const TEST=/github\.io$/.test(location.hostname);const DBG=[];function dbg(m){if(!TEST)return;DBG.push(new Date().toTimeString().slice(3,8)+' '+m);if(DBG.length>5)DBG.shift();let e=document.getElementById('dbg');if(!e){e=document.createElement('div');e.id='dbg';document.body.append(e)}e.textContent=DBG.join('\n')}if(TEST)addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.id='testTag';b.textContent='試し版 v11';document.body.append(b)});
+const TEST=/github\.io$/.test(location.hostname);const DBG=[];function dbg(m){if(!TEST)return;DBG.push(new Date().toTimeString().slice(3,8)+' '+m);if(DBG.length>5)DBG.shift();let e=document.getElementById('dbg');if(!e){e=document.createElement('div');e.id='dbg';document.body.append(e)}e.textContent=DBG.join('\n')}if(TEST)addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.id='testTag';b.textContent='試し版 v12';document.body.append(b)});
 function rkAfterClear(st,t,stars){const el=$('#rk');if(!RANK_URL)return;el.hidden=false;if(TEST){el.innerHTML='<p class="rk-msg">試し版なので、ランキングには送りません</p>';return}
  const send=()=>{el.innerHTML='<p class="rk-msg">ランキングに送っています…</p>';rkPost(st,t,stars).then(v=>{el.innerHTML=(v.rank?`<p class="rk-msg">${st===PARA?'パラダイス':'ステージ'+st}で <b>${v.rank}位</b>！</p>`:'')+rkWhat(st)+rkList(v,st===PARA?'てん':'秒')}).catch(()=>{el.innerHTML='<p class="rk-msg">送れませんでした（電波を確認してね）</p>'})};
  store.get('name','')?send():nameForm(el,send)}
