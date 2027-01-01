@@ -140,7 +140,7 @@ const STAGES=[
  {n:288,time:30,H:1500,door:320,at:[320,900],spread:300,para:1,gold:18,pink:36}, // ひつじパラダイス
  {n:6,time:0,W:400,H:660,door:200,at:[200,430],spread:70}
 ];
-const LAST=6,PARA=7,TITLE=8;
+const LAST=6,PARA=7,TITLE=8,PARA_BONUS=15; // パラダイスでのびる時間の上限（秒）
 const DY=118; // 小屋の扉のy
 
 /* ===== 状態 ===== */
@@ -238,7 +238,7 @@ function stepSheep(dt){
     else{if(s.al>.12)s.brave+=dt*1.6;s.y=h+(q>=0?14:-14);s.vy=0}}}
   s.x=clamp(s.x,12,W-12);s.y=clamp(s.y,16,H-12);
   const v=hyp(s.vx,s.vy);s.ph+=v*dt*.11;if(v>95&&s.hop<=0&&Math.random()<dt*v*.075)dust.push({x:s.x-s.vx*.05+rnd(-5,5),y:s.y-s.vy*.05+rnd(-4,4),r:rnd(3,7),t:0,g:Math.random()<.3});if(v>3)s.a+=angd(s.a,Math.atan2(s.vy,s.vx))*Math.min(1,dt*7);
-  if(!(s.esc>0)&&!(S.wait>0)&&Math.abs(s.x-D)<(S.d.para?46:27)&&s.y<DY+10&&s.y>DY-30){s.in=.01;S.inn++;S.lastIn=S.t;s.a=-Math.PI/2;bell(S.inn);const pts=s.kind==='gold'?5:s.kind==='pink'?3:1;S.score+=pts;if(S.d.para&&pts>1){const add=pts>3?2:.5;S.left+=add;fx.push({k:'txt',x:D,y:DY-26,t:0,s:`+${add}秒`,big:1});tone('sine',1320,1760,.2,.18);const L=$('#left');L.style.transform='scale(1.35)';setTimeout(()=>L.style.transform='',260)}pop(D,DY+4,pts>1?`+${pts}!`:'+1');if(pts>1)for(let j=0;j<8;j++)fx.push({k:'heart',x:D+rnd(-30,30),y:DY+rnd(-5,20),t:-j*.05});if(Math.random()<.5)baa();hud();if(!S.d.para&&S.inn===S.d.n)finish(true)}
+  if(!S.done&&!(s.esc>0)&&!(S.wait>0)&&Math.abs(s.x-D)<(S.d.para?46:27)&&s.y<DY+10&&s.y>DY-30){s.in=.01;S.inn++;S.lastIn=S.t;s.a=-Math.PI/2;bell(S.inn);const pts=s.kind==='gold'?5:s.kind==='pink'?3:1;S.score+=pts;if(S.d.para&&pts>1&&(S.bonus||0)<PARA_BONUS){const add=Math.min(pts>3?2:.5,PARA_BONUS-(S.bonus||0));S.bonus=(S.bonus||0)+add;S.left+=add;fx.push({k:'txt',x:D,y:DY-26,t:0,s:`+${add}秒`,big:1});tone('sine',1320,1760,.2,.18);const L=$('#left');L.style.transform='scale(1.35)';setTimeout(()=>L.style.transform='',260)}pop(D,DY+4,pts>1?`+${pts}!`:'+1');if(pts>1)for(let j=0;j<8;j++)fx.push({k:'heart',x:D+rnd(-30,30),y:DY+rnd(-5,20),t:-j*.05});if(Math.random()<.5)baa();hud();if(!S.d.para&&S.inn===S.d.n)finish(true)}
   if(s.al>.8&&Math.random()<dt*.1)baa();
  }
 }
@@ -312,7 +312,8 @@ function secretList(){const f=store.get('secret',[]);return `<h3>ひみつの言
 function toastEsc(){if(store.get('escSeen',0))return;store.set('escSeen',1);const t=$('#toast');t.innerHTML=`時間がかかると、小屋の羊がにげ出す！<br><small>にげた羊1匹につき 記録に＋${ESC_PEN}秒</small>`;t.style.whiteSpace='normal';t.style.textAlign='center';t.style.opacity=1;t.hidden=false;clearTimeout(toastEsc.h);toastEsc.h=setTimeout(()=>{t.hidden=true;t.style.whiteSpace=t.style.textAlign=''},4500)}
 function stepEscape(dt){
  if(!S.d.escape||mode!=='play'||S.done||S.t<S.d.time*.4||S.inn<2||S.inn>=S.d.n)return;S.escT-=dt;if(S.escT>0)return;S.escT=rnd(14,22);
- const s=S.sheep.find(o=>o.in>=1);if(!s)return;s.in=0;s.x=S.d.door+rnd(-8,8);s.y=DY+16;s.vx=rnd(-70,70);s.vy=200;s.al=1;s.jumped={};s.esc=7;s.ex=rnd(70,W-70);s.ey=Math.min(H-80,DY+520+rnd(0,380)); // 遠くまで走って逃げるS.inn--;hud();baa();
+ const s=S.sheep.find(o=>o.in>=1);if(!s)return;s.in=0;s.x=S.d.door+rnd(-8,8);s.y=DY+16;s.vx=rnd(-70,70);s.vy=200;s.al=1;s.jumped={};s.esc=7;s.ex=rnd(70,W-70);s.ey=Math.min(H-80,DY+520+rnd(0,380)); // 遠くまで走って逃げる
+ S.inn--;hud();baa();
  S.escN++;fx.push({k:'txt',x:S.d.door,y:DY+30,t:0,s:`1匹にげた！ ＋${ESC_PEN}秒`,big:1});toastEsc();if(G)G.sh&&(G.sh[S.sheep.indexOf(s)].g.visible=true)}
 function splash(g,n){for(let i=0;i<n;i++)dust.push({x:g.x+rnd(-8,8),y:g.y+rnd(-8,8),r:rnd(1.8,3.6),t:0,w:1,vz:rnd(45,95)})}
 function stepRabbit(dt){
@@ -575,7 +576,7 @@ function sunPos(){$('#sun i').style.left=clamp(6+(1-S.left/S.d.time)*88,6,94)+'%
 function play(no,intro){
  au();hush();mode='play';stageNo=no;if(no)store.set('last',no);
  $('#title').hidden=$('#res').hidden=$('#learn').hidden=true;$('#hud').hidden=$('#pad').hidden=false;$('#tut').hidden=!!no;$('#sun').style.visibility=no?'':'hidden';
- ht.textContent='';setup(no);ui();if(S.d.para){S.wait=2.999;S.cdN=0;const t=$('#tut');t.innerHTML=ptsTable()+'<small>ピンクと金は時間がのびる！</small>';t.hidden=false;setTimeout(()=>{if(S?.d.para)t.hidden=true},4500)}hud();if(no)sunPos();dogUI();tutI=0;if(!no)tutShow();listen();micTip(1);if(intro&&no&&!S.d.para)startIntro();
+ ht.textContent='';setup(no);ui();if(S.d.para){S.wait=2.999;S.cdN=0;const t=$('#tut');t.innerHTML=ptsTable()+'<small>ピンクと金は時間がのびる！（あわせて15秒まで）</small>';t.hidden=false;setTimeout(()=>{if(S?.d.para)t.hidden=true},4500)}hud();if(no)sunPos();dogUI();tutI=0;if(!no)tutShow();listen();micTip(1);if(intro&&no&&!S.d.para)startIntro();
 }
 function startIntro(){mode='intro';hush();$('#hud').hidden=$('#pad').hidden=$('#hear').hidden=$('#tut').hidden=true;
  const g=S.dogs[0],h=S.shep;g.cmd={k:'stay'};h.x=g.x+90;h.y=g.y+24;S.it=0;S.ix=g.x+30;S.iy=g.y+8;S.i1=S.i2=S.i3=0;h.say='';h.sayT=0;toast('タップでスキップ')}
@@ -633,9 +634,9 @@ const rkGet=st=>fetch(`${RANK_URL}?stage=${st}&player=${pid}`).then(r=>r.json())
 const rkPost=(st,t,stars)=>fetch(RANK_URL,{method:'POST',body:JSON.stringify({stage:st,time:t,stars,v:S&&S.voiceOnly?1:0,name:store.get('name',''),player:pid})}).then(r=>r.json());
 function nameForm(el,done){el.hidden=false;el.innerHTML='<p class="rk-msg">ランキングに出す名前（10文字まで）</p><div class="rk-name"><input maxlength="10" placeholder="なまえ" autocomplete="nickname"><button>のせる</button></div>';
  const i=el.querySelector('input');i.value=store.get('name','');el.querySelector('button').onclick=()=>{const v=i.value.trim();if(!v){i.focus();return}store.set('name',v);done()}}
-const TEST=/github\.io$/.test(location.hostname);const DBG=[];function dbg(m){if(!TEST)return;DBG.push(new Date().toTimeString().slice(3,8)+' '+m);if(DBG.length>5)DBG.shift();let e=document.getElementById('dbg');if(!e){e=document.createElement('div');e.id='dbg';document.body.append(e)}e.textContent=DBG.join('\n')}if(TEST)addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.id='testTag';b.textContent='試し版 v24';document.body.append(b)});
+const TEST=/github\.io$/.test(location.hostname);const DBG=[];function dbg(m){if(!TEST)return;DBG.push(new Date().toTimeString().slice(3,8)+' '+m);if(DBG.length>5)DBG.shift();let e=document.getElementById('dbg');if(!e){e=document.createElement('div');e.id='dbg';document.body.append(e)}e.textContent=DBG.join('\n')}if(TEST)addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.id='testTag';b.textContent='試し版 v25';document.body.append(b)});
 function rkAfterClear(st,t,stars){const el=$('#rk');if(!RANK_URL)return;el.hidden=false;if(TEST){el.innerHTML='<p class="rk-msg">試し版なので、ランキングには送りません</p>';return}
- const send=()=>{el.innerHTML='<p class="rk-msg">ランキングに送っています…</p>';rkPost(st,t,stars).then(v=>{el.innerHTML=(v.rank?`<p class="rk-msg">${st===PARA?'パラダイス':'ステージ'+st}で <b>${v.rank}位</b>！</p>`:'')+rkWhat(st)+rkList(v,st===PARA?'てん':'秒')}).catch(()=>{el.innerHTML='<p class="rk-msg">送れませんでした（電波を確認してね）</p>'})};
+ const send=()=>{el.innerHTML='<p class="rk-msg">ランキングに送っています…</p>';rkPost(st,t,stars).then(v=>{if(v&&v.ok===false){el.innerHTML='<p class="rk-msg">この記録はランキングに送れませんでした</p>';return}el.innerHTML=(v.rank?`<p class="rk-msg">${st===PARA?'パラダイス':'ステージ'+st}で <b>${v.rank}位</b>！</p>`:'')+rkWhat(st)+rkList(v,st===PARA?'てん':'秒')}).catch(()=>{el.innerHTML='<p class="rk-msg">送れませんでした（電波を確認してね）</p>'})};
  store.get('name','')?send():nameForm(el,send)}
 function rankCard(st){$('#title').hidden=true;card('ランキング','','','とじる',toTitle,'名前をかえる',()=>nameForm($('#rk'),()=>rankCard(st)));const el=$('#rk');el.hidden=false;
  if(!RANK_URL){el.innerHTML='<p class="rk-msg">ランキングは準備中です</p>';return}
