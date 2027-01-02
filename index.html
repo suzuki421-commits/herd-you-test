@@ -628,14 +628,15 @@ const RANK_URL='https://script.google.com/macros/s/AKfycbwZdbxXb15XXHw5JJf902Uv4
 const pid=store.get('pid','')||(()=>{const v=Math.random().toString(36).slice(2)+Date.now().toString(36);store.set('pid',v);return v})();
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const rkWhat=st=>`<p class="rk-msg rk-what">${st==='total'?'<b>合計点</b>で競う（多いほど上）<br><small>ステージ1〜6の自己ベストを足す。1ステージ 100点＋日ぐれまで残した秒数×2</small>':st===PARA?'<b>30秒で取った点数</b>で競う（多いほど上）':`ステージ${st}を<b>クリアするまでの秒数</b>で競う（速いほど上）`}</p>`;
-function rkList(v,u='秒'){if(!v||!v.top)return'<p class="rk-msg">ランキングを読めませんでした</p>';if(!v.top.length)return'<p class="rk-msg">まだ記録がありません。一番乗りのチャンス！</p>';
+function rkList(v,u='秒'){if(TEST&&v&&v.top)return'<p class="rk-msg">試し版：テスト用のランキングです</p>'+rkList2(v,u);return rkList2(v,u)}
+function rkList2(v,u){if(!v||!v.top)return'<p class="rk-msg">ランキングを読めませんでした</p>';if(!v.top.length)return'<p class="rk-msg">まだ記録がありません。一番乗りのチャンス！</p>';
  return'<ol>'+v.top.map((r,i)=>`<li class="${r.me?'me':''}"><b>${i+1}</b><span>${esc(r.name)}${r.v?' 🎤':''}${r.stages?`<small style="opacity:.6;font-size:.75em"> ${r.stages}ステージ</small>`:''}</span><i>${r.time}${u}</i></li>`).join('')+'</ol>'+(v.rank>10?`<p class="rk-msg">あなたは ${v.rank}位（${v.best}${u}）</p>`:'')}
-const rkGet=st=>fetch(`${RANK_URL}?stage=${st}&player=${pid}`).then(r=>r.json());
-const rkPost=(st,t,stars)=>fetch(RANK_URL,{method:'POST',body:JSON.stringify({stage:st,time:t,stars,v:S&&S.voiceOnly?1:0,name:store.get('name',''),player:pid})}).then(r=>r.json());
+const rkGet=st=>fetch(`${RANK_URL}?stage=${st}&player=${pid}${TEST?'&test=1':''}`).then(r=>r.json());
+const rkPost=(st,t,stars)=>fetch(RANK_URL,{method:'POST',body:JSON.stringify({stage:st,time:t,stars,test:TEST?1:0,v:S&&S.voiceOnly?1:0,name:store.get('name',''),player:pid})}).then(r=>r.json());
 function nameForm(el,done){el.hidden=false;el.innerHTML='<p class="rk-msg">ランキングに出す名前（10文字まで）</p><div class="rk-name"><input maxlength="10" placeholder="なまえ" autocomplete="nickname"><button>のせる</button></div>';
  const i=el.querySelector('input');i.value=store.get('name','');el.querySelector('button').onclick=()=>{const v=i.value.trim();if(!v){i.focus();return}store.set('name',v);done()}}
-const TEST=/github\.io$/.test(location.hostname);const DBG=[];function dbg(m){if(!TEST)return;DBG.push(new Date().toTimeString().slice(3,8)+' '+m);if(DBG.length>5)DBG.shift();let e=document.getElementById('dbg');if(!e){e=document.createElement('div');e.id='dbg';document.body.append(e)}e.textContent=DBG.join('\n')}if(TEST)addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.id='testTag';b.textContent='試し版 v26';document.body.append(b)});
-function rkAfterClear(st,t,stars){const el=$('#rk');if(!RANK_URL)return;el.hidden=false;if(TEST){el.innerHTML='<p class="rk-msg">試し版なので、ランキングには送りません</p>';return}
+const TEST=/github\.io$/.test(location.hostname);const DBG=[];function dbg(m){if(!TEST)return;DBG.push(new Date().toTimeString().slice(3,8)+' '+m);if(DBG.length>5)DBG.shift();let e=document.getElementById('dbg');if(!e){e=document.createElement('div');e.id='dbg';document.body.append(e)}e.textContent=DBG.join('\n')}if(TEST)addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.id='testTag';b.textContent='試し版 v27';document.body.append(b)});
+function rkAfterClear(st,t,stars){const el=$('#rk');if(!RANK_URL)return;el.hidden=false;
  const send=()=>{el.innerHTML='<p class="rk-msg">ランキングに送っています…</p>';rkPost(st,t,stars).then(v=>{if(v&&v.ok===false){el.innerHTML='<p class="rk-msg">この記録はランキングに送れませんでした</p>';return}el.innerHTML=(v.rank?`<p class="rk-msg">${st===PARA?'パラダイス':'ステージ'+st}で <b>${v.rank}位</b>！</p>`:'')+rkWhat(st)+rkList(v,st===PARA?'てん':'秒')}).catch(()=>{el.innerHTML='<p class="rk-msg">送れませんでした（電波を確認してね）</p>'})};
  store.get('name','')?send():nameForm(el,send)}
 function rankCard(st){$('#title').hidden=true;card('ランキング','','','とじる',toTitle,'名前をかえる',()=>nameForm($('#rk'),()=>rankCard(st)));const el=$('#rk');el.hidden=false;
